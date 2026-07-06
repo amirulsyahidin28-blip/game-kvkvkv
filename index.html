@@ -1,0 +1,414 @@
+HTML 
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Penilaian KVKVKV Pemulihan</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+--primary: #6C63FF;
+--secondary: #FF6584;
+--bg: #F0F2F5;
+}
+
+body {
+font-family: 'Comic Sans MS', cursive, sans-serif;
+background-color: var(--bg);
+margin: 0;
+display: flex;
+justify-content: center;
+align-items: center;
+min-height: 100vh;
+}
+
+.container {
+background: white;
+width: 90%;
+max-width: 800px;
+padding: 30px;
+border-radius: 25px;
+box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+text-align: center;
+border: 6px solid var(--primary);
+position: relative;
+}
+
+/* Input Screen */
+#setup-screen, #end-screen {
+display: flex;
+flex-direction: column;
+gap: 15px;
+align-items: center;
+}
+
+input {
+padding: 15px;
+width: 80%;
+border: 2px solid #DDD;
+border-radius: 10px;
+font-size: 1.2rem;
+}
+
+.btn-start {
+background: var(--primary);
+color: white;
+padding: 15px 40px;
+border: none;
+border-radius: 50px;
+font-size: 1.5rem;
+cursor: pointer;
+transition: 0.3s;
+}
+
+/* Game UI */
+#game-screen { display: none; }
+
+.header-info {
+display: flex;
+justify-content: space-between;
+align-items: center;
+background: #EEE;
+padding: 10px 20px;
+border-radius: 15px;
+margin-bottom: 20px;
+}
+
+.btn-back {
+background: #6c757d;
+color: white;
+border: none;
+padding: 8px 15px;
+border-radius: 8px;
+cursor: pointer;
+font-size: 1rem;
+font-weight: bold;
+}
+
+.btn-back:disabled {
+background: #ccc;
+cursor: not-allowed;
+}
+
+/* Main Question Image */
+.question-image-box {
+margin: 15px auto;
+width: 220px;
+height: 220px;
+border: 4px solid #DDD;
+border-radius: 20px;
+overflow: hidden;
+background: #FAFAFA;
+display: flex;
+justify-content: center;
+align-items: center;
+}
+
+.question-image-box img {
+width: 100%;
+height: 100%;
+object-fit: contain;
+}
+
+.syllable-box {
+font-size: 2.5rem;
+color: var(--primary);
+background: #F9F9F9;
+padding: 15px;
+border-radius: 15px;
+border: 4px dashed var(--primary);
+margin: 15px 0;
+}
+
+/* Text Options Grid */
+.options-grid {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 15px;
+margin-top: 15px;
+}
+
+.option-button {
+background: #fff;
+border: 3px solid #EEE;
+border-radius: 15px;
+padding: 20px;
+font-size: 1.6rem;
+font-weight: bold;
+color: #333;
+cursor: pointer;
+transition: 0.2s;
+}
+
+.option-button:hover:not(:disabled) {
+transform: translateY(-2px);
+border-color: var(--primary);
+background: #F4F3FF;
+}
+
+.option-button:disabled {
+cursor: not-allowed;
+}
+
+.correct { background: #D4EDDA !important; border-color: #28A745 !important; color: #155724 !important; }
+.wrong { background: #F8D7DA !important; border-color: #DC3545 !important; color: #721C24 !important; }
+
+/* Wheel Animation */
+.wheel {
+width: 60px;
+height: 60px;
+background: var(--secondary);
+color: white;
+border-radius: 50%;
+display: flex;
+justify-content: center;
+align-items: center;
+font-size: 1.8rem;
+margin: 0 auto;
+}
+
+.spin-anim { animation: spin 0.5s infinite linear; }
+@keyframes spin { 100% { transform: rotate(360deg); } }
+
+.btn-excel {
+background: #217346;
+color: white;
+padding: 10px 20px;
+border: none;
+border-radius: 5px;
+cursor: pointer;
+margin-top: 20px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<div id="setup-screen">
+<h1 style="color:var(--primary)">🎯 Rekod Markah KVKVKV</h1>
+<p>Cikgu, sila masukkan maklumat murid:</p>
+<input type="text" id="student-name" placeholder="Nama Murid..." required>
+<input type="text" id="student-class" placeholder="Kelas..." required>
+<button class="btn-start" onclick="startGame()">Mula Belajar!</button>
+</div>
+
+<div id="game-screen">
+<div class="header-info">
+<button class="btn-back" id="back-btn" onclick="backQuestion()">⬅️ Back</button>
+<span id="display-info">Nama: -</span>
+<span>Soalan: <span id="q-count">1</span>/15</span>
+</div>
+
+<div class="question-image-box">
+<img id="question-img" src="" alt="Sila letak gambar di folder">
+</div>
+
+<div class="wheel" id="wheel">🎡</div>
+<button id="spin-btn" class="btn-start" style="margin-top:10px; font-size:1.1rem; padding: 10px 30px;" onclick="spinSyllables()">Pusing Roda</button>
+
+<div class="syllable-box" id="syllables">? + ? + ?</div>
+
+<p style="font-weight: bold; font-size: 1.1rem;">Pilih perkataan ejaan yang betul:</p>
+<div class="options-grid" id="options-container">
+</div>
+
+<h2 id="feedback" style="min-height: 30px; margin: 15px 0;"></h2>
+<button id="next-btn" class="btn-start" style="display:none; background:var(--secondary)" onclick="nextQuestion()">Seterusnya ➡️</button>
+</div>
+
+<div id="end-screen" style="display:none">
+<h1 id="end-title">Syabas! 🎉</h1>
+<p style="font-size: 1.5rem">Markah Anda: <span id="final-score">0</span> / 15</p>
+<button class="btn-start" onclick="location.reload()">Murid Seterusnya</button>
+<hr style="width: 100%; margin: 20px 0;">
+<p>Dashboard Cikgu:</p>
+<button class="btn-excel" onclick="exportToExcel()">📊 Simpan Rekod Semua Murid (Excel)</button>
+</div>
+</div>
+
+<script>
+// Database Soalan dengan gambar tempatan (local folder)
+const dataKVKVKV = [
+{ word: "kerusi", sylla: "ke + ru + si", img: "kerusi.png" },
+{ word: "kereta", sylla: "ke + re + ta", img: "kereta.png" },
+{ word: "kelapa", sylla: "ke + la + pa", img: "kelapa.png" },
+{ word: "tomato", sylla: "to + ma + to", img: "tomato.png" },
+{ word: "kamera", sylla: "ka + me + ra", img: "kamera.png" },
+{ word: "petani", sylla: "pe + ta + ni", img: "petani.png" },
+{ word: "kebaya", sylla: "ke + ba + ya", img: "kebaya.png" },
+{ word: "delima", sylla: "de + li + ma", img: "delima.png" },
+{ word: "dahaga", sylla: "da + ha + ga", img: "dahaga.png" },
+{ word: "pelita", sylla: "pe + li + ta", img: "pelita.png" },
+{ word: "rebana", sylla: "re + ba + na", img: "rebana.png" },
+{ word: "bateri", sylla: "ba + te + ri", img: "bateri.png" },
+{ word: "kemeja", sylla: "ke + me + ja", img: "kemeja.png" },
+{ word: "boneka", sylla: "bo + ne + ka", img: "boneka.png" },
+{ word: "perahu", sylla: "pe + ra + hu", img: "perahu.png" }
+];
+
+let currentStudent = { name: "", class: "", score: 0 };
+let questionIndex = 0;
+let shuffledQuestions = [];
+let jawapanMurid = []; // Simpan rekod jawapan murid untuk fungsi back
+let allRecords = JSON.parse(localStorage.getItem('studentRecords')) || [];
+
+function startGame() {
+const name = document.getElementById('student-name').value.trim();
+const cls = document.getElementById('student-class').value.trim();
+
+if(!name || !cls) return alert("Sila isi nama dan kelas mruid terlebih dahulu!");
+
+currentStudent = { name: name, class: cls, score: 0, date: new Date().toLocaleDateString() };
+document.getElementById('display-info').innerText = `Nama: ${name} (${cls})`;
+
+document.getElementById('setup-screen').style.display = "none";
+document.getElementById('game-screen').style.display = "block";
+
+shuffledQuestions = [...dataKVKVKV].sort(() => Math.random() - 0.5);
+questionIndex = 0;
+jawapanMurid = new Array(15).fill(null);
+loadQuestion();
+}
+
+function loadQuestion() {
+if(questionIndex >= 15) return endGame();
+
+document.getElementById('q-count').innerText = questionIndex + 1;
+document.getElementById('syllables').innerText = "? + ? + ?";
+document.getElementById('feedback').innerText = "";
+document.getElementById('next-btn').style.display = "none";
+document.getElementById('spin-btn').disabled = false;
+
+// Mengawal butang BACK
+document.getElementById('back-btn').disabled = (questionIndex === 0);
+
+const currentData = shuffledQuestions[questionIndex];
+
+// Papar gambar utama bagi soalan tersebut
+document.getElementById('question-img').src = currentData.img;
+
+// Jana pilihan jawapan (1 betul, 3 salah)
+let choices = [currentData];
+while(choices.length < 4) {
+let rand = dataKVKVKV[Math.floor(Math.random()*dataKVKVKV.length)];
+if(!choices.map(c => c.word).includes(rand.word)) choices.push(rand);
+}
+choices.sort(() => Math.random() - 0.5);
+window.currentChoices = choices;
+
+// Kosongkan bekas pilihan butang
+document.getElementById('options-container').innerHTML = "";
+}
+
+function spinSyllables() {
+const wheel = document.getElementById('wheel');
+wheel.classList.add('spin-anim');
+document.getElementById('spin-btn').disabled = true;
+
+setTimeout(() => {
+wheel.classList.remove('spin-anim');
+const data = shuffledQuestions[questionIndex];
+document.getElementById('syllables').innerText = data.sylla;
+renderChoices();
+}, 1000);
+}
+
+function renderChoices() {
+const container = document.getElementById('options-container');
+container.innerHTML = "";
+
+window.currentChoices.forEach(item => {
+container.innerHTML += `
+<button class="option-button" onclick="checkAnswer(this, '${item.word}')">
+${item.word.toUpperCase()}
+</button>
+`;
+});
+
+// Jika murid patah balik (back) dan sudah ada jawapan lama
+if(jawapanMurid[questionIndex] !== null) {
+const btns = document.querySelectorAll('.option-button');
+btns.forEach(btn => {
+btn.disabled = true;
+if(btn.innerText.toLowerCase() === shuffledQuestions[questionIndex].word) {
+btn.classList.add('correct');
+}
+if(btn.innerText.toLowerCase() === jawapanMurid[questionIndex].pilihan && jawapanMurid[questionIndex].status === false) {
+btn.classList.add('wrong');
+}
+});
+document.getElementById('feedback').innerText = jawapanMurid[questionIndex].status ? "✅ BETUL!" : "❌ SALAH!";
+document.getElementById('next-btn').style.display = "inline-block";
+document.getElementById('spin-btn').disabled = true;
+}
+}
+
+function checkAnswer(el, picked) {
+const correctWord = shuffledQuestions[questionIndex].word;
+const buttons = document.querySelectorAll('.option-button');
+buttons.forEach(b => b.disabled = true);
+
+let isCorrect = (picked === correctWord);
+jawapanMurid[questionIndex] = { pilihan: picked, status: isCorrect };
+
+if(isCorrect) {
+el.classList.add('correct');
+document.getElementById('feedback').innerText = "✅ BETUL! PANDAI!";
+} else {
+el.classList.add('wrong');
+document.getElementById('feedback').innerText = "❌ CUBA LAGI!";
+buttons.forEach(b => {
+if(b.innerText.toLowerCase() === correctWord) b.classList.add('correct');
+});
+}
+
+document.getElementById('next-btn').style.display = "inline-block";
+}
+
+function nextQuestion() {
+questionIndex++;
+loadQuestion();
+}
+
+function backQuestion() {
+if(questionIndex > 0) {
+questionIndex--;
+loadQuestion();
+// Automatik paparkan suku kata yang dah pusing sebelum ini
+const data = shuffledQuestions[questionIndex];
+document.getElementById('syllables').innerText = data.sylla;
+renderChoices();
+}
+}
+
+function endGame() {
+document.getElementById('game-screen').style.display = "none";
+document.getElementById('end-screen').style.display = "flex";
+
+// Kira jumlah markah sebenar berdasarkan rekod jawapanMurid
+let jlhSkor = 0;
+jawapanMurid.forEach(j => {
+if(j && j.status === true) jlhSkor++;
+});
+
+currentStudent.score = jlhSkor;
+document.getElementById('final-score').innerText = jlhSkor;
+
+allRecords.push(currentStudent);
+localStorage.setItem('studentRecords', JSON.stringify(allRecords));
+}
+
+function exportToExcel() {
+if(allRecords.length === 0) return alert("Tiada rekod untuk disimpan.");
+
+const worksheet = XLSX.utils.json_to_sheet(allRecords);
+const workbook = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(workbook, worksheet, "Markah_Murid");
+
+XLSX.writeFile(workbook, `Rekod_KVKVKV_${new Date().toLocaleDateString()}.xlsx`);
+}
+</script>
+
+</body>
+</html>
